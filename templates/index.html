@@ -1,7 +1,19 @@
 <!doctype html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoadGuard</title>
 <style>body{font-family:system-ui;background:#0f172a;color:#f8fafc;margin:0;padding:16px}.box{max-width:800px;margin:auto;background:#1e293b;padding:16px;border-radius:12px}.popup{display:none;background:#dc2626;color:#fff;padding:12px;border-radius:8px;margin-bottom:12px;font-weight:700}a{color:#93c5fd;margin-right:12px}button{padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}.row{border-top:1px solid #334155;padding:10px 0;display:flex;gap:12px;align-items:center}img{width:76px;height:56px;object-fit:cover;border-radius:6px}</style></head>
-<body><div class="box">
+<body>
+<style>
+  body{background:#0b0f17;color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif}
+  .rg-hud{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .rg-pill{background:#111827;color:#e2e8f0;border:1px solid #263248;padding:6px 12px;border-radius:999px;font-size:12px;letter-spacing:.04em}
+  .rg-panel{background:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:14px;margin:12px 0}
+</style>
+<div class="rg-hud">
+  <span class="rg-pill">ROADGUARD LIVE</span>
+  <span class="rg-pill">GPS TELEMETRY</span>
+  <span class="rg-pill">HAZARD SCAN</span>
+</div>
+<div class="box">
   <div style="display:flex;justify-content:space-between;align-items:center"><h2>RoadGuard</h2><div><a href="/report">Report</a><a href="/admin">Admin</a></div></div>
   <div id="popup" class="popup"></div>
   <button onclick="startGPS()">Start 500m/1000m GPS Alert</button>
