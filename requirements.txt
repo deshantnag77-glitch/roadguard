@@ -1,0 +1,7 @@
+flask>=3.0,<4
+flask-sqlalchemy>=3.1,<4
+gunicorn>=23
+opencv-python-headless>=4.10,<5
+numpy>=2,<3
+pillow>=11
+psycopg2-binary>=2.9.10,<3

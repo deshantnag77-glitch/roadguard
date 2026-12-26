@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title>
+<style>body{font-family:system-ui;background:#0f172a;color:#f8fafc;margin:0;padding:16px}.box{max-width:920px;margin:auto;background:#1e293b;padding:16px;border-radius:12px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #334155;padding:8px;text-align:left;font-size:14px}button{padding:6px 10px;border:0;border-radius:6px;cursor:pointer;margin-right:4px}a{color:#93c5fd}img{width:64px;height:48px;object-fit:cover;border-radius:4px}</style></head>
+<body><div class="box">
+  <a href="/">Home</a><h2>Admin Panel</h2>
+  {% if not logged_in %}
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="password" name="password" placeholder="Admin password" required style="padding:10px;border-radius:8px;border:0">
+    <button type="submit" style="background:#2563eb;color:#fff;padding:10px 14px">Login</button>
+  </form>
+  {% else %}
+  <table>
+    <tr><th>Photo</th><th>Category</th><th>Flags</th><th>Status</th><th>Action</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><img src="/photo/{{ r.id }}"></td>
+      <td>{{ r.category }}<br><small>{{ r.address }}</small></td>
+      <td>Score {{ r.score }}<br><small>{{ r.flags }}</small></td>
+      <td>{{ r.status }}</td>
+      <td>
+        <form method="post" style="display:inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="id" value="{{ r.id }}">
+          <button name="action" value="Verified" style="background:#16a34a;color:#fff">Verify</button>
+          <button name="action" value="Resolved" style="background:#2563eb;color:#fff">Resolve</button>
+          <button name="action" value="Rejected" style="background:#d97706;color:#fff">Reject</button>
+          <button name="action" value="Delete" style="background:#dc2626;color:#fff">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div></body></html>

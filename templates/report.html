@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Report Hazard</title>
+<style>body{font-family:system-ui;background:#0f172a;color:#f8fafc;margin:0;padding:16px}.box{max-width:600px;margin:auto;background:#1e293b;padding:16px;border-radius:12px}input,select,textarea,button{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:0;box-sizing:border-box}button{background:#2563eb;color:#fff;font-weight:700;cursor:pointer}a{color:#93c5fd}</style></head>
+<body><div class="box">
+  <a href="/">Home</a><h2>Report Road Hazard</h2>
+  {% for m in get_flashed_messages() %}<p style="background:#1d4ed8;padding:10px;border-radius:8px">{{ m }}</p>{% endfor %}
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <select name="category">{% for c in cats %}<option>{{ c }}</option>{% endfor %}</select>
+    <input name="address" placeholder="Address / landmark">
+    <input id="lat" name="lat" placeholder="Latitude" required>
+    <input id="lng" name="lng" placeholder="Longitude" required>
+    <button type="button" onclick="getLoc()" style="background:#334155">Use Current GPS</button>
+    <textarea name="description" placeholder="Short note"></textarea>
+    <input type="file" name="photo" accept="image/jpeg,image/png" required>
+    <button type="submit">Submit Report</button>
+  </form>
+</div>
+<script>
+function getLoc(){
+  navigator.geolocation?.getCurrentPosition(p=>{
+    document.getElementById("lat").value=p.coords.latitude.toFixed(6);
+    document.getElementById("lng").value=p.coords.longitude.toFixed(6);
+  });
+}
+</script></body></html>

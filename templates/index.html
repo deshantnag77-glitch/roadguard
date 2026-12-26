@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoadGuard</title>
+<style>body{font-family:system-ui;background:#0f172a;color:#f8fafc;margin:0;padding:16px}.box{max-width:800px;margin:auto;background:#1e293b;padding:16px;border-radius:12px}.popup{display:none;background:#dc2626;color:#fff;padding:12px;border-radius:8px;margin-bottom:12px;font-weight:700}a{color:#93c5fd;margin-right:12px}button{padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}.row{border-top:1px solid #334155;padding:10px 0;display:flex;gap:12px;align-items:center}img{width:76px;height:56px;object-fit:cover;border-radius:6px}</style></head>
+<body><div class="box">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2>RoadGuard</h2><div><a href="/report">Report</a><a href="/admin">Admin</a></div></div>
+  <div id="popup" class="popup"></div>
+  <button onclick="startGPS()">Start 500m/1000m GPS Alert</button>
+  <span id="status" style="margin-left:10px;color:#94a3b8">GPS off</span>
+  <p>Total: <b>{{ total }}</b> | Verified: <b>{{ verified }}</b> | Pending: <b>{{ pending }}</b> | Resolved: <b>{{ resolved }}</b></p>
+  {% for r in recent %}
+  <div class="row"><img src="/photo/{{ r.id }}"><div><b>{{ r.category }}</b> — {{ r.address or "Road spot" }}<br><small>{{ r.description }}</small></div></div>
+  {% endfor %}
+</div>
+<script>
+function startGPS(){
+  if(!navigator.geolocation){document.getElementById("status").textContent="GPS not supported";return;}
+  document.getElementById("status").textContent="Watching...";
+  navigator.geolocation.watchPosition(async p=>{
+    const res=await fetch(`/api/alerts?lat=${p.coords.latitude}&lng=${p.coords.longitude}`);
+    const data=await res.json();
+    const pop=document.getElementById("popup");
+    if(Array.isArray(data)&&data.length){
+      const a=data[0];
+      pop.textContent=`ALERT (${a.level}m): ${a.category} ${a.distance}m aage — ${a.address}`;
+      pop.style.display="block";
+    }else{pop.style.display="none";}
+  },()=>{document.getElementById("status").textContent="Allow location";},{enableHighAccuracy:true});
+}
+</script></body></html>
