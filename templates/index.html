@@ -1,7 +1,70 @@
 <!doctype html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoadGuard</title>
-<style>body{font-family:system-ui;background:#0f172a;color:#f8fafc;margin:0;padding:16px}.box{max-width:800px;margin:auto;background:#1e293b;padding:16px;border-radius:12px}.popup{display:none;background:#dc2626;color:#fff;padding:12px;border-radius:8px;margin-bottom:12px;font-weight:700}a{color:#93c5fd;margin-right:12px}button{padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}.row{border-top:1px solid #334155;padding:10px 0;display:flex;gap:12px;align-items:center}img{width:76px;height:56px;object-fit:cover;border-radius:6px}</style></head>
+<style>body{font-family:system-ui;background:#0f172a;color:#f8fafc;margin:0;padding:16px}.box{max-width:800px;margin:auto;background:#1e293b;padding:16px;border-radius:12px}.popup{display:none;background:#dc2626;color:#fff;padding:12px;border-radius:8px;margin-bottom:12px;font-weight:700}a{color:#93c5fd;margin-right:12px}button{padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}.row{border-top:1px solid #334155;padding:10px 0;display:flex;gap:12px;align-items:center}img{width:76px;height:56px;object-fit:cover;border-radius:6px}</style>
+<style id="rg-command-v2">
+  :root{--bg:#070b12;--panel:#0f172a;--panel2:#111c33;--line:#22304a;--txt:#f1f5f9;--muted:#94a3b8;--ok:#22c55e;--warn:#f59e0b;--crit:#ef4444;}
+  body{background:radial-gradient(circle at 20% 0%,#13203b 0%,var(--bg) 55%);color:var(--txt);font-family:system-ui,-apple-system,sans-serif;margin:0;padding:16px;}
+  .rg-topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-bottom:14px;}
+  .rg-brand{font-weight:700;letter-spacing:.04em;font-size:16px;}
+  .rg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;}
+  .rg-kpi{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;}
+  .rg-kpi .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+  .rg-kpi .val{font-size:20px;font-weight:700;margin-top:4px;}
+  .rg-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;}
+  .rg-tab{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;}
+  .rg-tab.active{background:#1d4ed8;border-color:#3b82f6;}
+  .rg-badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;}
+  .b-crit{background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid rgba(239,68,68,.4);}
+  .b-warn{background:rgba(245,158,11,.18);color:#fcd34d;border:1px solid rgba(245,158,11,.4);}
+  .b-ok{background:rgba(34,197,94,.18);color:#86efac;border:1px solid rgba(34,197,94,.4);}
+</style>
+
+</head>
 <body>
+
+<div class="rg-topbar" id="rg-cmd-bar">
+  <div>
+    <div class="rg-brand">ROADGUARD COMMAND • 3.0 HUD</div>
+    <div style="font-size:12px;color:#94a3b8;">Dual-Model Hazard Spec • Non-Road Guard • Live GPS</div>
+  </div>
+  <div class="rg-hud" style="margin:0;">
+    <span class="rg-pill" id="rg-net-pill">ONLINE • RENDER</span>
+    <span class="rg-pill" id="rg-model-pill">CLASSES: 7</span>
+  </div>
+</div>
+<div class="rg-kpis" id="rg-kpis">
+  <div class="rg-kpi"><div class="lbl">Severity Mode</div><div class="val" id="rg-sev-val">HIGH</div></div>
+  <div class="rg-kpi"><div class="lbl">Image Guard</div><div class="val" id="rg-guard-val">ACTIVE</div></div>
+  <div class="rg-kpi"><div class="lbl">GPS Fix</div><div class="val" id="rg-gps-val">STANDBY</div></div>
+  <div class="rg-kpi"><div class="lbl">DB Sync</div><div class="val" id="rg-db-val">PG-18</div></div>
+</div>
+<div class="rg-tabs" id="rg-filter-tabs">
+  <button type="button" class="rg-tab active" data-cls="ALL">All</button>
+  <button type="button" class="rg-tab" data-cls="Pothole">Pothole</button>
+  <button type="button" class="rg-tab" data-cls="Crack-Severe">Crack-Severe</button>
+  <button type="button" class="rg-tab" data-cls="Crack">Crack</button>
+  <button type="button" class="rg-tab" data-cls="Speed-Bump">Speed-Bump</button>
+  <button type="button" class="rg-tab" data-cls="Pedestrian">Pedestrian</button>
+  <button type="button" class="rg-tab" data-cls="Heavy-Vehicle">Heavy-Vehicle</button>
+</div>
+<script>
+(function(){
+  const tabs = document.querySelectorAll("#rg-filter-tabs .rg-tab");
+  const sel = document.getElementById("rg-hazard-class");
+  const sev = document.getElementById("rg-sev-val");
+  tabs.forEach(t => t.addEventListener("click", () => {
+    tabs.forEach(x => x.classList.remove("active"));
+    t.classList.add("active");
+    const cls = t.dataset.cls;
+    if (sel && cls !== "ALL" && [...sel.options].some(o => o.value === cls)) {
+      sel.value = cls;
+      sel.dispatchEvent(new Event("change"));
+    }
+    if (sev) sev.textContent = (cls === "Pothole" || cls === "Crack-Severe") ? "CRITICAL" : (cls === "ALL" ? "HIGH" : "MODERATE");
+  }));
+})();
+</script>
+
 <style>
   body{background:#0b0f17;color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif}
   .rg-hud{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
