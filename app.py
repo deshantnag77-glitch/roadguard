@@ -14,7 +14,7 @@ if ON_RENDER:
 app = Flask(__name__)
 app.config.update(
     SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
-    SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL", "sqlite:///roadguard.db").replace("postgres://", "postgresql://", 1),
+    SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL", "sqlite:///roadguard.db").replace("postgresql+psycopg://", "postgresql://", 1),
     MAX_CONTENT_LENGTH=8 * 1024 * 1024,
     SESSION_COOKIE_SECURE=ON_RENDER,
     SESSION_COOKIE_HTTPONLY=True,
