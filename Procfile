@@ -1,1 +1,1 @@
-web: gunicorn app:app --preload --workers 1 --threads 4 --timeout 120
+web: uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}
