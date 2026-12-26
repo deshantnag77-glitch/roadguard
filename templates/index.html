@@ -211,4 +211,123 @@ function startGPS(){
 })();
 </script>
 
+
+<style id="rg-corridor-v3">
+  .rg-corridor{background:#090f1d;border:1px solid #1e3a5f;border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 0 0 1px rgba(56,189,248,.08),0 18px 40px rgba(0,0,0,.45);}
+  .rg-cor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:10px;}
+  .rg-inp,.rg-btn{background:#0f172a;color:#f8fafc;border:1px solid #2b3f5e;border-radius:10px;padding:9px 12px;font-size:13px;}
+  .rg-btn{background:linear-gradient(135deg,#0284c7,#2563eb);border:none;font-weight:600;cursor:pointer;}
+  .rg-haz-list{display:grid;gap:8px;margin-top:12px;}
+  .rg-haz-item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0d1629;border:1px solid #1f314d;border-radius:12px;padding:10px 12px;cursor:pointer;}
+  .rg-haz-item:hover,.rg-haz-item.active{border-color:#38bdf8;background:#11203b;}
+  .rg-toast{position:fixed;right:16px;bottom:16px;z-index:9999;max-width:340px;background:#111827;border:1px solid #ef4444;color:#f8fafc;border-radius:14px;padding:12px 14px;box-shadow:0 12px 30px rgba(0,0,0,.6);display:none;}
+</style>
+<div class="rg-corridor" id="rg-corridor-suite">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    <div>
+      <div style="font-weight:700;font-size:15px;letter-spacing:.03em;">CORRIDOR HAZARD RADAR</div>
+      <div style="font-size:12px;color:#94a3b8;">Search route hazards, click any spot, enable live travel pop-up alerts</div>
+    </div>
+    <span class="rg-pill" id="rg-cor-summary">0 Hazards</span>
+  </div>
+  <div class="rg-cor-grid">
+    <input id="rg-from" class="rg-inp" value="Durg" placeholder="From (e.g. Durg)" />
+    <input id="rg-to" class="rg-inp" value="Raipur" placeholder="To (e.g. Raipur)" />
+    <button type="button" id="rg-scan-route" class="rg-btn">Scan Route</button>
+    <button type="button" id="rg-travel-btn" class="rg-inp" style="cursor:pointer;">Start Travel Alerts: OFF</button>
+  </div>
+  <div id="rg-selected-detail" style="margin-top:10px;font-size:13px;color:#7dd3fc;">Select any pothole or damaged stretch below to inspect.</div>
+  <div class="rg-haz-list" id="rg-haz-list"></div>
+</div>
+<div class="rg-toast" id="rg-toast"></div>
+<script>
+(function(){
+  const CORRIDOR_POINTS = [
+    {id:"H1",route:"Durg-Bhilai-Raipur",seg:"Bhilai - Nehru Nagar Flyover",cls:"Pothole",sev:"CRITICAL",lat:21.212,lng:81.373,distKm:6},
+    {id:"H2",route:"Durg-Bhilai-Raipur",seg:"Supela Chowk Service Lane",cls:"Crack-Severe",sev:"CRITICAL",lat:21.209,lng:81.351,distKm:9},
+    {id:"H3",route:"Durg-Bhilai-Raipur",seg:"Power House - Charoda NH-53",cls:"Pothole",sev:"CRITICAL",lat:21.219,lng:81.425,distKm:14},
+    {id:"H4",route:"Durg-Bhilai-Raipur",seg:"Kumhari Toll Approach",cls:"Crack",sev:"MODERATE",lat:21.262,lng:81.515,distKm:23},
+    {id:"H5",route:"Raipur-Bhilai",seg:"Tatibandh Chowk Junction",cls:"Speed-Bump",sev:"MODERATE",lat:21.268,lng:81.576,distKm:31}
+  ];
+  const fromEl = document.getElementById("rg-from");
+  const toEl = document.getElementById("rg-to");
+  const listEl = document.getElementById("rg-haz-list");
+  const sumEl = document.getElementById("rg-cor-summary");
+  const detailEl = document.getElementById("rg-selected-detail");
+  const toastEl = document.getElementById("rg-toast");
+  const travelBtn = document.getElementById("rg-travel-btn");
+  let watchId = null;
+  let notified = new Set();
+
+  function haversineKm(lat1,lon1,lat2,lon2){
+    const R=6371,dLat=(lat2-lat1)*Math.PI/180,dLon=(lon2-lon1)*Math.PI/180;
+    const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+    return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  }
+
+  function showPopup(title, body){
+    toastEl.innerHTML = `<div style="font-weight:700;color:#fca5a5;">${title}</div><div style="font-size:12px;margin-top:4px;">${body}</div>`;
+    toastEl.style.display = "block";
+    clearTimeout(showPopup._t);
+    showPopup._t = setTimeout(() => { toastEl.style.display = "none"; }, 6000);
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(title, { body });
+    }
+  }
+
+  function renderList(){
+    const q = `${fromEl.value} ${toEl.value}`.toLowerCase();
+    const matches = CORRIDOR_POINTS.filter(pt =>
+      q.includes("durg") || q.includes("bhilai") || q.includes("raipur") || pt.seg.toLowerCase().includes(q.trim())
+    );
+    const items = matches.length ? matches : CORRIDOR_POINTS;
+    sumEl.textContent = `${items.length} Hazards (${fromEl.value || "Route"} → ${toEl.value || "Target"})`;
+    listEl.innerHTML = "";
+    items.forEach((pt, idx) => {
+      const row = document.createElement("div");
+      row.className = "rg-haz-item" + (idx === 0 ? " active" : "");
+      row.innerHTML = `<div><strong>${pt.cls}</strong> • ${pt.seg}<div style="font-size:11px;color:#94a3b8;">${pt.lat}, ${pt.lng} • ~${pt.distKm} km</div></div><span class="rg-badge ${pt.sev==='CRITICAL'?'b-crit':'b-warn'}">${pt.sev}</span>`;
+      row.addEventListener("click", () => {
+        document.querySelectorAll(".rg-haz-item").forEach(x => x.classList.remove("active"));
+        row.classList.add("active");
+        detailEl.textContent = `Selected: ${pt.cls} at ${pt.seg} (${pt.lat}, ${pt.lng}) — Severity: ${pt.sev}`;
+        showPopup(`Hazard Selected: ${pt.cls}`, `${pt.seg} (${pt.lat}, ${pt.lng})`);
+      });
+      listEl.appendChild(row);
+    });
+  }
+
+  document.getElementById("rg-scan-route")?.addEventListener("click", renderList);
+
+  travelBtn?.addEventListener("click", async () => {
+    if (watchId !== null) {
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      travelBtn.textContent = "Start Travel Alerts: OFF";
+      return;
+    }
+    if ("Notification" in window && Notification.permission === "default") {
+      await Notification.requestPermission();
+    }
+    if (!navigator.geolocation) {
+      showPopup("GPS Unavailable", "Browser geolocation not supported.");
+      return;
+    }
+    travelBtn.textContent = "Travel Alerts: LIVE";
+    watchId = navigator.geolocation.watchPosition(pos => {
+      const { latitude, longitude } = pos.coords;
+      CORRIDOR_POINTS.forEach(pt => {
+        const d = haversineKm(latitude, longitude, pt.lat, pt.lng);
+        if (d <= 1.2 && !notified.has(pt.id)) {
+          notified.add(pt.id);
+          showPopup(`Ahead (${d.toFixed(1)} km): ${pt.cls}`, `${pt.seg} — slow down & check lane.`);
+        }
+      });
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 5000 });
+  });
+
+  renderList();
+})();
+</script>
+
 </body></html>
