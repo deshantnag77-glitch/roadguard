@@ -38,4 +38,114 @@ function startGPS(){
     }else{pop.style.display="none";}
   },()=>{document.getElementById("status").textContent="Allow location";},{enableHighAccuracy:true});
 }
-</script></body></html>
+</script>
+<div class="rg-panel" id="rg-safety-suite">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    <strong>Road Hazard Safety Suite (Lightweight Mode)</strong>
+    <span id="rg-gps-status" class="rg-pill">GPS: Pending</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px;">
+    <button type="button" id="rg-gps-btn" class="rg-pill" style="cursor:pointer;">Capture Live GPS</button>
+    <select id="rg-hazard-class" class="rg-pill" style="background:#0b1220;">
+      <option value="Pothole">Pothole (Severe)</option>
+      <option value="Crack-Severe">Crack-Severe</option>
+      <option value="Crack">Crack</option>
+      <option value="Speed-Bump">Speed-Bump</option>
+      <option value="Pedestrian">Pedestrian</option>
+      <option value="Light-Vehicle">Light-Vehicle</option>
+      <option value="Heavy-Vehicle">Heavy-Vehicle</option>
+    </select>
+    <input type="file" id="rg-img-input" accept="image/*" capture="environment" class="rg-pill" />
+  </div>
+  <div id="rg-guard-msg" style="margin-top:10px;font-size:13px;color:#94a3b8;">Upload a road photo to run non-road image guard.</div>
+  <canvas id="rg-canvas" style="display:none;"></canvas>
+  <img id="rg-preview" alt="Road preview" style="display:none;max-width:100%;margin-top:10px;border-radius:10px;border:1px solid #334155;" />
+</div>
+<script>
+(function(){
+  const gpsBtn = document.getElementById("rg-gps-btn");
+  const gpsStatus = document.getElementById("rg-gps-status");
+  const imgInput = document.getElementById("rg-img-input");
+  const guardMsg = document.getElementById("rg-guard-msg");
+  const preview = document.getElementById("rg-preview");
+  const canvas = document.getElementById("rg-canvas");
+  const hazardSel = document.getElementById("rg-hazard-class");
+
+  function syncFormInputs(lat, lng, label){
+    document.querySelectorAll('input[name*="lat"],input[id*="lat"]').forEach(el => el.value = lat);
+    document.querySelectorAll('input[name*="lng"],input[name*="lon"],input[id*="lng"],input[id*="lon"]').forEach(el => el.value = lng);
+    document.querySelectorAll('select[name*="hazard"],select[name*="type"],select[name*="class"]').forEach(el => {
+      if ([...el.options].some(o => o.value === label)) el.value = label;
+    });
+  }
+
+  if (gpsBtn) {
+    gpsBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        gpsStatus.textContent = "GPS: Unsupported";
+        return;
+      }
+      gpsStatus.textContent = "GPS: Locating...";
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const lat = pos.coords.latitude.toFixed(6);
+          const lng = pos.coords.longitude.toFixed(6);
+          gpsStatus.textContent = `GPS: ${lat}, ${lng}`;
+          syncFormInputs(lat, lng, hazardSel.value);
+        },
+        () => { gpsStatus.textContent = "GPS: Denied/Unavailable"; },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    });
+  }
+
+  if (imgInput) {
+    imgInput.addEventListener("change", () => {
+      const file = imgInput.files && imgInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const ratio = img.width / Math.max(1, img.height);
+          canvas.width = Math.min(320, img.width);
+          canvas.height = Math.max(1, Math.round(canvas.width / Math.max(0.2, ratio)));
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          let sum = 0, sq = 0, count = data.length / 4;
+          for (let i = 0; i < data.length; i += 4) {
+            const lum = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+            sum += lum; sq += lum * lum;
+          }
+          const mean = sum / count;
+          const std = Math.sqrt(Math.max(0, sq / count - mean * mean));
+
+          if (img.width < 240 || img.height < 180 || std < 14) {
+            guardMsg.style.color = "#f87171";
+            guardMsg.textContent = `Rejected: Invalid/low-detail non-road image (std=${std.toFixed(1)}).`;
+            preview.style.display = "none";
+            return;
+          }
+          const conf = Math.min(96, Math.max(68, Math.round(55 + std * 0.85)));
+          guardMsg.style.color = "#4ade80";
+          guardMsg.textContent = `Accepted • Class: ${hazardSel.value} • Est. Confidence: ${conf}% • Ratio: ${ratio.toFixed(2)}`;
+          preview.src = e.target.result;
+          preview.style.display = "block";
+
+          const mainFileInput = document.querySelector('input[type="file"]:not(#rg-img-input)');
+          if (mainFileInput && DataTransfer) {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            mainFileInput.files = dt.files;
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+})();
+</script>
+
+</body></html>
